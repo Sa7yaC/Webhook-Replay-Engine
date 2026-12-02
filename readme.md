@@ -1,315 +1,192 @@
-# Webhook Replay Engine
+# HookPal (Webhook Replay Engine)
 
-A backend platform for capturing, storing, inspecting, and replaying HTTP webhook events.
-
-## About the Project
-
-Webhooks allow one application to notify another application when an event occurs. For example, a payment service can send a webhook to an e-commerce backend when a payment succeeds.
-
-When a webhook fails, developers often need to search through server logs, inspect the original request, and manually recreate the request to test the issue.
-
-The **Webhook Replay Engine** simplifies this workflow by capturing and storing webhook requests and allowing developers to inspect and replay them when debugging failed events.
+A full-stack webhook capture, inspection, observability, and safe replay platform — featuring the official [`@hookpal/sdk`](https://www.npmjs.com/package/@hookpal/sdk) Express middleware, an SSRF-protected Node.js/PostgreSQL backend, and a React dashboard with dark/light theme support.
 
 ```text
-Webhook Received
-       ↓
-Store Request
-       ↓
-Inspect Webhook
-       ↓
-Replay Webhook
-       ↓
-Receive Response
-       ↓
-Store Replay Result
+Incoming Webhook ──▶ Your Express App (@hookpal/sdk)
+                            │
+                            ▼  POST /api/v1/ingest (SHA-256 Project API Key)
+                     HookPal Backend + PostgreSQL
+                            │
+          ┌─────────────────┴─────────────────┐
+          ▼                                   ▼
+   Inspect Payloads                    Safe Replay Engine
+  (Headers, Body, Metrics)        (SSRF-checked + Method-preserving)
 ```
 
-## Core Concepts
+---
 
-### 1. Webhook Capture
+## Key Features
 
-A webhook is received through a unique endpoint:
+- **`@hookpal/sdk` Express Middleware** ([`sdk/`](./sdk)):
+  - Mount once on any Express 4/5 router (`app.use('/webhooks', hookPal(...))`) without modifying your existing webhook handlers or consuming raw request streams.
+  - Supports **Non-blocking mode** (default `blocking: false`, dispatches in the background or on `res.on('finish')`) and **Blocking mode** (`blocking: true`).
+  - Automatic header sanitization (`Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization` stripped), bounded retries with exponential backoff, and 20 KB payload limit enforcement.
+- **Multi-Project Isolation & API Keys**:
+  - Each verified user gets a project (`publicId`: `project_...`) and can generate/revoke `hp_live_...` API keys stored as **SHA-256 hashes** in PostgreSQL.
+- **Authentication & Email Verification**:
+  - Cookie-based sessions, Argon2id password hashing, password reset flow, and **Resend** email verification (`POST /api/v1/auth/verify-email` / `resend-verification`) so accounts require inbox confirmation before signing in.
+- **SSRF-Protected Replay Engine**:
+  - Replays stored webhooks while preserving the original HTTP method (`POST`, `PUT`, `PATCH`, etc.).
+  - Validates destination URLs (`http`/`https` only), resolves DNS safely, blocks loopback and private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.169.254`), disables automatic redirects, and enforces a 10-second timeout.
+- **Observability Dashboard & Docs**:
+  - React + Vite frontend with interactive Webhook Activity line charts, Event Overview donut breakdown, live payload/headers/response inspector, API Key management, dark/light theme switcher, and `/docs` developer documentation.
 
-```http
-POST /api/v1/webhook/:id
-```
+---
 
-The system stores important request information such as:
-
-- Webhook ID
-- HTTP method
-- Request headers
-- Request body
-- Received timestamp
-
-This creates a persistent record of the original event.
-
-### 2. Webhook Inspection
-
-Stored webhooks can be retrieved through the API.
-
-Developers can inspect:
-
-- HTTP method
-- Request headers
-- Request body
-- Webhook ID
-- Received timestamp
-
-This helps identify exactly what was received when an event occurred.
-
-### 3. Webhook Replay
-
-A stored webhook can be sent again to a specified target endpoint.
-
-Example:
-
-```http
-POST /api/v1/webhook/:id/replay
-```
-
-Request body:
-
-```json
-{
-  "targetUrl": "https://webhook.site/your-webhook-id"
-}
-```
-
-The engine retrieves the stored webhook body and sends it to the target URL.
-
-The replay also measures how long the target endpoint takes to respond.
-
-### 4. Replay Tracking
-
-Every replay is stored with information such as:
-
-- Webhook ID
-- Target URL
-- HTTP status code
-- Response body
-- Response duration
-- Success/failure status
-
-This allows developers to determine whether a previously failed webhook can be successfully processed after fixing the underlying issue.
-
-### 5. Request Security
-
-Because the replay endpoint makes outbound HTTP requests, the target URL cannot be blindly trusted.
-
-The replay engine currently applies several protections:
-
-- Only `http` and `https` URLs are accepted.
-- Invalid URLs are rejected.
-- Localhost addresses are blocked.
-- Private IP addresses are blocked.
-- Hostnames are resolved and their IP addresses are checked.
-- Sensitive headers are not blindly forwarded.
-- Outbound requests have a 10-second timeout.
-- Automatic redirects are disabled.
-- JSON request bodies are limited to 20 KB.
-
-These controls help reduce SSRF and request-abuse risks.
-
-## API Endpoints
-
-Base URL:
-
-```text
-/api/v1
-```
-
-### Store Webhook
-
-```http
-POST /api/v1/webhook/:id
-```
-
-Receives and stores a webhook event.
-
-Example:
+## Quickstart with `@hookpal/sdk`
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/webhook/test1234 \
-  -H "Content-Type: application/json" \
-  -d '{"event":"payment.success","order_id":"ORD-12345"}'
+npm install @hookpal/sdk
 ```
 
-### Get All Webhooks
+```javascript
+import express from 'express';
+import { hookPal } from '@hookpal/sdk';
 
-```http
-GET /api/v1/webhook
+const app = express();
+app.use(express.json());
+
+app.use(
+  '/webhooks',
+  hookPal({
+    apiKey: process.env.HOOKPAL_API_KEY,
+    projectId: process.env.HOOKPAL_PROJECT_ID,
+    endpoint: process.env.HOOKPAL_ENDPOINT || 'http://localhost:3000',
+  })
+);
+
+app.post('/webhooks/stripe', (req, res) => {
+  res.status(200).json({ received: true });
+});
+
+app.listen(4000);
 ```
 
-Returns the stored webhook list.
+See [sdk/README.md](./sdk/README.md) for all SDK configuration options and manual `HookPalClient.capture()` usage.
 
-Example response:
+---
 
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": 1,
-      "webhook_id": "test1234",
-      "method": "POST",
-      "received_at": "2026-08-18T12:00:00.000Z"
-    }
-  ]
-}
+## API Overview (`/api/v1`)
+
+### Authentication
+- `POST /api/v1/auth/register` — Create an account & send verification email via Resend
+- `POST /api/v1/auth/verify-email` — Verify email token and start session
+- `POST /api/v1/auth/resend-verification` — Resend verification email
+- `POST /api/v1/auth/login` — Sign in (requires verified email)
+- `POST /api/v1/auth/logout` — Destroy session cookie
+- `GET /api/v1/auth/me` — Get current authenticated user
+- `POST /api/v1/auth/forgot-password` / `POST /api/v1/auth/reset-password`
+
+### Projects & API Keys
+- `GET /api/v1/projects` — List user projects
+- `GET /api/v1/projects/:projectId/keys` — List API keys (prefix + metadata)
+- `POST /api/v1/projects/:projectId/keys` — Generate a new `hp_live_...` API key
+- `DELETE /api/v1/projects/:projectId/keys/:keyId` — Revoke an API key
+
+### Ingestion, Webhooks & Replays
+- `POST /api/v1/ingest` — SDK ingestion endpoint (`Authorization: Bearer hp_live_...` or `x-api-key`)
+- `POST /api/v1/webhook/:id` — Direct webhook capture endpoint
+- `GET /api/v1/webhook` / `GET /api/v1/webhook/:id` — List and inspect captured webhooks
+- `POST /api/v1/webhook/:id/replay` — Replay a stored webhook to a validated `targetUrl`
+- `GET /api/v1/webhook/:id/replay` — View replay history
+- `GET /api/v1/metrics` — Aggregated dashboard stats and timeline
+
+---
+
+## Running Locally
+
+### 1. Backend + PostgreSQL (Docker Compose)
+
+Configure `backend/.env` using `backend/.env.example`:
+
+```env
+PORT=3000
+CORS_ORIGIN="http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
+DATABASE_URL="postgresql://postgres:postgres@db:5432/webhook_db"
+SESSION_COOKIE_NAME=hookpal_session
+SESSION_MAX_AGE_DAYS=7
+FRONTEND_URL=http://localhost:5173
+COOKIE_SAMESITE=lax
+LOG_DEV_EMAILS=true
+RESEND_API_KEY="re_your_resend_api_key"
+RESEND_FROM_EMAIL="HookPal <onboarding@resend.dev>"
 ```
 
-### Get a Specific Webhook
-
-```http
-GET /api/v1/webhook/:id
-```
-
-Returns the details of a specific stored webhook, including its headers and body.
-
-### Replay a Webhook
-
-```http
-POST /api/v1/webhook/:webhook_id/replay
-```
-
-Request body:
-
-```json
-{
-  "targetUrl": "https://webhook.site/your-webhook-id"
-}
-```
-
-Example response:
-
-```json
-{
-  "success": true,
-  "status": 200,
-  "duration": "143.52ms",
-  "targetUrl": "https://webhook.site/your-webhook-id"
-}
-```
-
-### Get Replay History
-
-```http
-GET /api/v1/webhook/:webhook_id/replay
-```
-
-Returns the replay history associated with a webhook.
-
-Example response:
-
-```json
-[
-  {
-    "id": 1,
-    "target_url": "https://webhook.site/your-webhook-id",
-    "status_code": 200,
-    "duration": "143.52ms",
-    "success": true
-  }
-]
-```
-
-## Docker
-
-The backend and PostgreSQL database can be run using Docker Compose.
-
-### Services
-
-```text
-Docker Compose
-      │
-      ├── Backend
-      │    └── Node.js + Express
-      │
-      └── PostgreSQL
-```
-
-### Run the Project
-
-From the project root:
+Start the backend and database:
 
 ```bash
 docker compose up --build
 ```
 
-The backend will be available at:
+Backend runs at `http://localhost:3000`.
 
-```text
-http://localhost:3000
-```
-
-The PostgreSQL database runs as a separate Docker container and is connected to the backend through the Docker Compose network.
-
-### Stop the Containers
+### 2. Frontend (React + Vite)
 
 ```bash
-docker compose down
+cd frontend
+npm install
+npm run dev
 ```
 
-### Run in Development
+Frontend runs at `http://localhost:5173`.
 
-The backend uses Nodemon inside the development container, so changes to the backend source code are automatically detected and the server is restarted.
+---
 
-The project mounts the local `backend` directory into the container during development, allowing changes to controllers, routes, utilities, and other source files to be reflected without rebuilding the Docker image.
+## Testing
 
-For changes to dependencies or Docker configuration, rebuild the containers:
+- **SDK tests** (Node built-in test runner):
+  ```bash
+  cd sdk
+  npm test
+  ```
+- **Backend auth & ingestion tests**:
+  ```bash
+  cd backend
+  npm test
+  ```
+- **Frontend production build**:
+  ```bash
+  cd frontend
+  npm run build
+  ```
 
-```bash
-docker compose up --build
-```
-
-## Technology
-
-- Node.js
-- Express.js
-- PostgreSQL
-- Prisma ORM
-- Axios
-- Docker
-- Docker Compose
+---
 
 ## Project Structure
 
 ```text
 Webhook-Replay-Engine/
-│
 ├── backend/
-│   ├── src/
-│   │   ├── controllers/
-│   │   │   ├── webhook.controller.js
-│   │   │   └── replay.controller.js
-│   │   │
-│   │   ├── routes/
-│   │   │   ├── webhook.routes.js
-│   │   │   └── replay.routes.js
-│   │   │
-│   │   └── utils/
-│   │       └── urlSecurity.js
-│   │
 │   ├── prisma/
+│   │   ├── migrations/
 │   │   └── schema.prisma
-│   │
-│   ├── Dockerfile
-│   ├── .dockerignore
+│   ├── src/
+│   │   ├── controllers/      # auth, ingest, metrics, project, replay, webhook
+│   │   ├── middleware/       # apiKey, auth, rateLimit
+│   │   ├── routes/           # auth, metrics, project, replay, webhook
+│   │   ├── services/         # auth, email (Resend), session
+│   │   └── utils/            # apiKey, hashing, jwt, password, prisma, urlSecurity, validation
+│   ├── test/
 │   ├── app.js
 │   └── server.js
-│
 ├── frontend/
-│
+│   ├── public/
+│   └── src/
+│       ├── components/       # AnalyticsSection, LineChart, DonutChart, SettingsView, Switch, ...
+│       ├── context/          # AuthContext
+│       ├── pages/            # LandingPage, Docs, Dashboard, Login, Register, VerifyEmail, ...
+│       └── services/         # authApi, webhookApi
+├── sdk/                      # @hookpal/sdk npm package
+│   ├── examples/express-example/
+│   ├── src/
+│   ├── tests/
+│   ├── package.json
+│   └── README.md
 ├── docker-compose.yml
-├── README.md
-└── LICENSE
+└── readme.md
 ```
 
-## Current Status
+## License
 
-The core backend functionality for webhook capture, storage, inspection, replay, replay tracking, and basic replay security has been implemented.
-
-Docker and Docker Compose have also been integrated to containerize the backend and PostgreSQL database.
-
-The project is currently being extended with a React dashboard and additional production-level security features.
+MIT
