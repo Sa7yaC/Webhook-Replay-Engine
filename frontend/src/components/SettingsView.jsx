@@ -1,186 +1,328 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { 
-  ServerIcon, 
-  ShieldCheckIcon, 
-  Database01Icon, 
-  Copy01Icon, 
-  CheckIcon, 
-  Globe02Icon
-} from '@hugeicons/core-free-icons';
+import { Copy01Icon, CheckIcon } from '@hugeicons/core-free-icons';
+import { getProjects, getProjectApiKeys, createProjectApiKey, revokeProjectApiKey } from '../services/webhookApi';
 
 export default function SettingsView({ onCopyText }) {
-  const [copiedCurl, setCopiedCurl] = useState(false);
-  const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1';
+  const [projects, setProjects] = useState([]);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [apiKeys, setApiKeys] = useState([]);
+  const [newKeyData, setNewKeyData] = useState(null);
+  const [keyName, setKeyName] = useState('');
+  const [loadingKeys, setLoadingKeys] = useState(false);
+  const [generatingKey, setGeneratingKey] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedProjectId, setCopiedProjectId] = useState(false);
+  const [keyError, setKeyError] = useState('');
 
-  const curlCommand = `curl -X POST ${apiUrl}/webhook/my_sample_webhook \\
-  -H "Content-Type: application/json" \\
-  -d '{"event": "order.completed", "amount": 99.99, "currency": "USD"}'`;
+  useEffect(() => {
+    loadProjects();
+  }, []);
 
-  const handleCopyCurl = () => {
-    navigator.clipboard.writeText(curlCommand);
-    setCopiedCurl(true);
-    onCopyText?.(curlCommand, 'cURL command copied to clipboard');
-    setTimeout(() => setCopiedCurl(false), 2000);
+  const loadProjects = async () => {
+    setKeyError('');
+    try {
+      const data = await getProjects();
+      setProjects(data);
+      if (data.length > 0) {
+        setSelectedProject(data[0]);
+        loadKeys(data[0].publicId || data[0].id);
+      }
+    } catch (err) {
+      setKeyError(err.message || 'Failed to load projects');
+    }
+  };
+
+  const loadKeys = async (projectId) => {
+    setLoadingKeys(true);
+    try {
+      const keys = await getProjectApiKeys(projectId);
+      setApiKeys(keys);
+    } catch (err) {
+      setKeyError(err.message || 'Failed to load API keys');
+    } finally {
+      setLoadingKeys(false);
+    }
+  };
+
+  const handleProjectChange = (e) => {
+    const val = e.target.value;
+    const found = projects.find((p) => String(p.publicId || p.id) === val);
+    if (found) {
+      setSelectedProject(found);
+      setNewKeyData(null);
+      loadKeys(found.publicId || found.id);
+    }
+  };
+
+  const handleGenerateKey = async (e) => {
+    e.preventDefault();
+    if (!selectedProject) return;
+    setGeneratingKey(true);
+    setKeyError('');
+    try {
+      const res = await createProjectApiKey(
+        selectedProject.publicId || selectedProject.id,
+        keyName || 'Live SDK Key'
+      );
+      setNewKeyData(res);
+      setKeyName('');
+      loadKeys(selectedProject.publicId || selectedProject.id);
+      onCopyText?.(res.apiKey, 'API Key generated — store it securely');
+    } catch (err) {
+      setKeyError(err.message || 'Failed to generate API key');
+    } finally {
+      setGeneratingKey(false);
+    }
+  };
+
+  const handleRevokeKey = async (keyId) => {
+    if (!selectedProject) return;
+    setKeyError('');
+    try {
+      await revokeProjectApiKey(selectedProject.publicId || selectedProject.id, keyId);
+      loadKeys(selectedProject.publicId || selectedProject.id);
+      onCopyText?.('', 'API Key revoked');
+    } catch (err) {
+      setKeyError(err.message || 'Failed to revoke API key');
+    }
+  };
+
+  const activeProjectId = selectedProject?.publicId || selectedProject?.id || '';
+
+  const handleCopyProjectId = () => {
+    if (!activeProjectId) return;
+    navigator.clipboard.writeText(activeProjectId);
+    setCopiedProjectId(true);
+    onCopyText?.(activeProjectId, 'Project ID copied to clipboard');
+    setTimeout(() => setCopiedProjectId(false), 1800);
+  };
+
+  const handleCopyGeneratedKey = () => {
+    if (!newKeyData?.apiKey) return;
+    navigator.clipboard.writeText(newKeyData.apiKey);
+    setCopiedKey(true);
+    onCopyText?.(newKeyData.apiKey, 'API Key copied to clipboard');
+    setTimeout(() => setCopiedKey(false), 1800);
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Overview Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, 1fr)',
-        gap: '16px'
-      }}>
-        <div className="dashboard-card" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '44px',
-            height: '44px',
-            borderRadius: '10px',
-            backgroundColor: 'rgba(0, 47, 255, 0.08)',
-            color: 'var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <HugeiconsIcon icon={ServerIcon} size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: '#666666', fontWeight: 500 }}>Backend API</div>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: '#111111' }}>Active & Healthy</div>
-            <div style={{ fontSize: '11.5px', color: 'var(--success)', marginTop: '2px' }}>Port 3000 • Express</div>
-          </div>
+    <div className="dashboard-card">
+      {/* Header Row */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '16px',
+          flexWrap: 'wrap',
+          paddingBottom: '16px',
+          borderBottom: '1px solid var(--border-card-subtle)',
+        }}
+      >
+        <div>
+          <h2 className="card-title">PROJECT &amp; API KEYS</h2>
+          <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px' }}>
+            Credentials required by <code className="code-text" style={{ color: 'var(--primary)', fontWeight: 600 }}>@hookpal/sdk</code> to authenticate and capture incoming webhooks.
+          </p>
         </div>
 
-        <div className="dashboard-card" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '44px',
-            height: '44px',
-            borderRadius: '10px',
-            backgroundColor: 'var(--success-bg)',
-            color: 'var(--success)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <HugeiconsIcon icon={Database01Icon} size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: '#666666', fontWeight: 500 }}>Storage Engine</div>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: '#111111' }}>PostgreSQL 17</div>
-            <div style={{ fontSize: '11.5px', color: 'var(--success)', marginTop: '2px' }}>Prisma ORM connected</div>
-          </div>
-        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {projects.length > 1 && (
+            <select
+              className="status-select"
+              value={activeProjectId}
+              onChange={handleProjectChange}
+              aria-label="Select Project"
+            >
+              {projects.map((proj) => (
+                <option key={proj.id} value={proj.publicId || proj.id}>
+                  {proj.name}
+                </option>
+              ))}
+            </select>
+          )}
 
-        <div className="dashboard-card" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            width: '44px',
-            height: '44px',
-            borderRadius: '10px',
-            backgroundColor: 'rgba(0, 47, 255, 0.08)',
-            color: 'var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <HugeiconsIcon icon={ShieldCheckIcon} size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: '#666666', fontWeight: 500 }}>Security Layer</div>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: '#111111' }}>SSRF Protection</div>
-            <div style={{ fontSize: '11.5px', color: '#666666', marginTop: '2px' }}>Private IP blocking enabled</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Ingestion Endpoint Section */}
-      <div className="dashboard-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <HugeiconsIcon icon={Globe02Icon} size={18} color="#4f46e5" />
-          <h2 className="card-title" style={{ margin: 0 }}>Webhook Ingestion Guide</h2>
-        </div>
-        <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '14px' }}>
-          Send any HTTP POST request with arbitrary JSON body to your unique webhook endpoint. The engine stores headers, payload, and timestamps for replaying.
-        </p>
-
-        <div style={{
-          position: 'relative',
-          backgroundColor: '#0f172a',
-          borderRadius: '8px',
-          padding: '16px 18px',
-          fontFamily: 'monospace',
-          color: '#e2e8f0',
-          fontSize: '13px',
-          lineHeight: '1.6'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ color: '#94a3b8', fontSize: '11.5px' }}>cURL Example</span>
-            <button
-              onClick={handleCopyCurl}
+          {selectedProject && (
+            <div
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                background: '#1e293b',
-                color: '#f8fafc',
-                border: '1px solid #334155',
-                borderRadius: '6px',
-                padding: '4px 10px',
-                fontSize: '12px',
-                cursor: 'pointer'
+                gap: '8px',
+                backgroundColor: 'var(--bg-card-secondary)',
+                border: '1px solid var(--border-card)',
+                padding: '6px 10px 6px 12px',
+                borderRadius: 'var(--radius-md)',
               }}
             >
-              {copiedCurl ? <HugeiconsIcon icon={CheckIcon} size={13} color="#10b981" /> : <HugeiconsIcon icon={Copy01Icon} size={13} />}
-              <span>{copiedCurl ? 'Copied' : 'Copy cURL'}</span>
-            </button>
-          </div>
-          <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-            {curlCommand}
-          </pre>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>
+                Project ID:
+              </span>
+              <code className="code-text" style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-black)' }}>
+                {activeProjectId}
+              </code>
+              <button
+                type="button"
+                onClick={handleCopyProjectId}
+                className="copy-icon-btn"
+                title="Copy Project ID"
+              >
+                <HugeiconsIcon icon={copiedProjectId ? CheckIcon : Copy01Icon} size={14} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Engine Security & Replay Policies */}
-      <div className="dashboard-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <HugeiconsIcon icon={ShieldCheckIcon} size={18} color="#10b981" />
-          <h2 className="card-title" style={{ margin: 0 }}>Engine Parameters & Security</h2>
+      {/* Error Alert */}
+      {keyError && (
+        <div
+          style={{
+            marginTop: '16px',
+            padding: '10px 14px',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--danger-bg)',
+            border: '1px solid var(--danger-border)',
+            color: 'var(--danger-text)',
+            fontSize: '12.5px',
+            fontWeight: 500,
+          }}
+        >
+          {keyError}
         </div>
+      )}
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(2, 1fr)',
-          gap: '14px',
-          marginTop: '14px'
-        }}>
-          <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontWeight: 600, fontSize: '13px', color: '#1e293b', marginBottom: '4px' }}>SSRF & DNS Validation</div>
-            <p style={{ fontSize: '12.5px', color: '#64748b', margin: 0 }}>
-              Replay target URLs are validated against private, internal, and loopback IP ranges (127.0.0.1, 10.0.0.0/8, 192.168.0.0/16, AWS metadata IPs) to prevent SSRF attacks.
-            </p>
+      {/* Generate Key Toolbar */}
+      <form onSubmit={handleGenerateKey} className="table-toolbar" style={{ justifyContent: 'flex-start' }}>
+        <input
+          type="text"
+          className="form-input"
+          placeholder="Key label (e.g. Production Backend)"
+          value={keyName}
+          onChange={(e) => setKeyName(e.target.value)}
+          style={{ width: '300px', maxWidth: '100%' }}
+        />
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={generatingKey || !selectedProject}
+          style={{
+            height: '38px',
+            opacity: generatingKey || !selectedProject ? 0.65 : 1,
+            cursor: generatingKey || !selectedProject ? 'not-allowed' : 'pointer',
+          }}
+        >
+          {generatingKey ? 'Generating...' : '+ Generate New API Key'}
+        </button>
+      </form>
+
+      {/* Newly Generated Key Banner */}
+      {newKeyData && (
+        <div
+          style={{
+            backgroundColor: 'var(--bg-code)',
+            border: '1px solid var(--primary)',
+            borderRadius: 'var(--radius-md)',
+            padding: '14px 16px',
+            marginBottom: '16px',
+            boxShadow: '0 0 0 2px var(--primary-light)',
+          }}
+        >
+          <div style={{ fontSize: '13px', fontWeight: 600, color: '#FFFFFF', marginBottom: '4px' }}>
+            Secret API Key Generated — Copy it now
           </div>
-
-          <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontWeight: 600, fontSize: '13px', color: '#1e293b', marginBottom: '4px' }}>Payload Size Limit</div>
-            <p style={{ fontSize: '12.5px', color: '#64748b', margin: 0 }}>
-              Webhook payloads are limited to 20 KB maximum size to maintain optimal throughput and avoid denial-of-service memory exhaustion.
-            </p>
+          <div style={{ fontSize: '12px', color: 'var(--text-inverse-muted)', marginBottom: '10px' }}>
+            This secret key is displayed only once. Save it in your <code className="code-text" style={{ color: '#D8B4FE' }}>.env</code> as <code className="code-text" style={{ color: '#D8B4FE' }}>HOOKPAL_API_KEY</code>.
           </div>
-
-          <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontWeight: 600, fontSize: '13px', color: '#1e293b', marginBottom: '4px' }}>Header Sanitization</div>
-            <p style={{ fontSize: '12.5px', color: '#64748b', margin: 0 }}>
-              Replay requests pass only safe headers (<code>content-type</code>, <code>accept</code>, <code>user-agent</code>) to protect target receivers from host injection.
-            </p>
-          </div>
-
-          <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontWeight: 600, fontSize: '13px', color: '#1e293b', marginBottom: '4px' }}>Execution Timeout</div>
-            <p style={{ fontSize: '12.5px', color: '#64748b', margin: 0 }}>
-              Replay requests have a 10-second timeout. If the target server fails to respond within 10 seconds, the engine aborts and records HTTP 504.
-            </p>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              backgroundColor: 'var(--bg-code-dark)',
+              border: '1px solid var(--border-dark)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '8px 12px',
+            }}
+          >
+            <code className="code-text" style={{ fontSize: '12.5px', color: '#FFFFFF', wordBreak: 'break-all' }}>
+              {newKeyData.apiKey}
+            </code>
+            <button
+              type="button"
+              onClick={handleCopyGeneratedKey}
+              className="btn-primary"
+              style={{ padding: '6px 12px', fontSize: '12px', flexShrink: 0 }}
+            >
+              <HugeiconsIcon icon={copiedKey ? CheckIcon : Copy01Icon} size={13} />
+              <span>{copiedKey ? 'Copied' : 'Copy Key'}</span>
+            </button>
           </div>
         </div>
+      )}
+
+      {/* Keys Data Table */}
+      <div className="table-responsive" style={{ border: '1px solid var(--border-card-subtle)', borderRadius: 'var(--radius-md)' }}>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Key Prefix</th>
+              <th>Status</th>
+              <th>Last Used</th>
+              <th style={{ textAlign: 'right' }}>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {apiKeys.length === 0 ? (
+              <tr>
+                <td colSpan={5} style={{ textAlign: 'center', padding: '24px 14px', color: 'var(--text-subtle)' }}>
+                  {loadingKeys ? 'Loading API keys...' : 'No API keys yet. Click "+ Generate New API Key" above.'}
+                </td>
+              </tr>
+            ) : (
+              apiKeys.map((k) => (
+                <tr key={k.id} className="table-row" style={{ cursor: 'default' }}>
+                  <td style={{ fontWeight: 600, color: 'var(--text-black)' }}>{k.name}</td>
+                  <td>
+                    <code className="code-text" style={{ color: 'var(--primary-text)', fontWeight: 600 }}>
+                      {k.keyPrefix}
+                    </code>
+                  </td>
+                  <td>
+                    <span className={k.isActive ? 'badge-completed' : 'badge-failed'}>
+                      {k.isActive ? 'Active' : 'Revoked'}
+                    </span>
+                  </td>
+                  <td style={{ color: 'var(--text-muted)' }}>
+                    {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleDateString() : 'Never'}
+                  </td>
+                  <td className="actions-cell">
+                    {k.isActive && (
+                      <button
+                        type="button"
+                        onClick={() => handleRevokeKey(k.id)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--danger-border)',
+                          backgroundColor: 'var(--danger-bg)',
+                          color: 'var(--danger-text)',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

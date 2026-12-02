@@ -131,7 +131,8 @@ export function getChartData(webhooks = [], replays = [], timeframe = '7 Days', 
       const shortMonth = bStart.toLocaleDateString('en-US', { month: 'short' });
       const dayNum = bStart.getDate();
       const label = `${shortMonth} ${dayNum}`;
-      const showLabel = i % 5 === 0 || i === 0;
+      const idx = 29 - i;
+      const showLabel = idx === 0 || idx === 6 || idx === 12 || idx === 18 || idx === 24 || idx === 29;
 
       buckets.push({
         label,

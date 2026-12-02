@@ -116,6 +116,10 @@ export const validateTargetUrl = async (targetUrl) => {
         throw new Error("URLs containing credentials are not allowed");
     }
 
+    if (process.env.ALLOW_LOCAL_TARGET_URL === 'true') {
+        return parsedUrl;
+    }
+
     const hostname = parsedUrl.hostname.toLowerCase();
 
     if (

@@ -72,7 +72,7 @@ export default function NewWebhookModal({ isOpen, onClose, onTestWebhookCreated 
         </div>
 
         <div className="modal-body">
-          <p style={{ fontSize: '13px', color: '#64748b' }}>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
             Send HTTP POST requests to this endpoint. The Webhook Replay Engine will capture and store all headers and payloads for inspection and replay.
           </p>
 
@@ -83,7 +83,12 @@ export default function NewWebhookModal({ isOpen, onClose, onTestWebhookCreated 
                 type="text"
                 readOnly
                 className="form-input"
-                style={{ flex: 1, backgroundColor: '#f8fafc', fontFamily: 'var(--font-mono)' }}
+                style={{
+                  flex: 1,
+                  backgroundColor: 'var(--bg-card-secondary)',
+                  color: 'var(--text-black)',
+                  fontFamily: 'var(--font-mono)',
+                }}
                 value={endpointUrl}
               />
               <button

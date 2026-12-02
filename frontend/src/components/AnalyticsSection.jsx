@@ -52,11 +52,11 @@ export default function AnalyticsSection({
               {/* Minimal Legend */}
               <div className="line-chart-legend">
                 <span className="legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#002FFF' }} />
+                  <span className="legend-dot legend-dot--webhooks" />
                   <span className="legend-label">Webhooks</span>
                 </span>
                 <span className="legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#111111' }} />
+                  <span className="legend-dot legend-dot--replays" />
                   <span className="legend-label">Replays</span>
                 </span>
               </div>

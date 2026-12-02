@@ -28,13 +28,13 @@ export default function LineChart({
   const hasReplayData = chartData?.hasReplayData;
   const hasReplayTimestamps = chartData?.hasReplayTimestamps;
 
-  // SVG dimensions & padding (balanced left/right margins without Y-axis text)
-  const svgWidth = 700;
-  const svgHeight = 280;
-  const padLeft = 25;
-  const padRight = 25;
-  const padTop = 25;
-  const padBottom = 35;
+  // SVG dimensions & padding (aligned to card header edges, balanced bottom room for X labels)
+  const svgWidth = 760;
+  const svgHeight = 270;
+  const padLeft = 10;
+  const padRight = 10;
+  const padTop = 18;
+  const padBottom = 32;
 
   const chartWidth = svgWidth - padLeft - padRight;
   const chartHeight = svgHeight - padTop - padBottom;
@@ -148,19 +148,18 @@ export default function LineChart({
       <svg
         className="line-chart-svg"
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-        preserveAspectRatio="none"
       >
         <defs>
           {/* Subtle gradient fill for Webhook area */}
           <linearGradient id="hookpal-webhook-gradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#002FFF" stopOpacity="0.22" />
-            <stop offset="60%" stopColor="#002FFF" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#002FFF" stopOpacity="0.0" />
+            <stop offset="0%" stopColor="var(--chart-webhook, #4B0082)" stopOpacity="0.28" />
+            <stop offset="60%" stopColor="var(--chart-webhook, #4B0082)" stopOpacity="0.07" />
+            <stop offset="100%" stopColor="var(--chart-webhook, #4B0082)" stopOpacity="0.0" />
           </linearGradient>
 
           {/* Glow filter for hover dots */}
           <filter id="hookpal-glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#002FFF" floodOpacity="0.4" />
+            <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#7E22CE" floodOpacity="0.5" />
           </filter>
         </defs>
 
@@ -174,7 +173,7 @@ export default function LineChart({
               y1={yPos}
               x2={svgWidth - padRight}
               y2={yPos}
-              stroke="#EFEFEF"
+              className={idx === 0 ? 'chart-guideline chart-guideline-base' : 'chart-guideline'}
               strokeWidth="1"
               strokeDasharray={idx === 0 ? 'none' : '4 4'}
             />
@@ -190,12 +189,11 @@ export default function LineChart({
           />
         )}
 
-        {/* Replay Line (#111111 with subtle dots/dash) */}
+        {/* Replay Line */}
         {replayLinePath && hasReplayTimestamps && (
           <path
             d={replayLinePath}
             fill="none"
-            stroke="#1D1D1D"
             strokeWidth="2"
             strokeDasharray="4 4"
             strokeLinecap="round"
@@ -204,12 +202,11 @@ export default function LineChart({
           />
         )}
 
-        {/* Webhook Line (#002FFF bold smooth curve) */}
+        {/* Webhook Line */}
         {webhookLinePath && (
           <path
             d={webhookLinePath}
             fill="none"
-            stroke="#002FFF"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -227,10 +224,8 @@ export default function LineChart({
               cx={pt.x}
               cy={pt.y}
               r={isHovered ? 5.5 : 3.5}
-              fill="#FFFFFF"
-              stroke="#002FFF"
               strokeWidth={isHovered ? 2.5 : 2}
-              className="chart-dot"
+              className="chart-dot chart-dot-webhook"
               filter={isHovered ? 'url(#hookpal-glow)' : undefined}
             />
           );
@@ -246,10 +241,8 @@ export default function LineChart({
               cx={pt.x}
               cy={pt.y}
               r={isHovered ? 4.5 : 2.5}
-              fill="#FFFFFF"
-              stroke="#1D1D1D"
               strokeWidth="2"
-              className="chart-dot"
+              className="chart-dot chart-dot-replay"
             />
           );
         })}
@@ -261,7 +254,7 @@ export default function LineChart({
             y1={padTop}
             x2={activeW.x}
             y2={baseline}
-            stroke="#002FFF"
+            className="chart-crosshair"
             strokeWidth="1"
             strokeDasharray="2 2"
             opacity="0.6"
@@ -272,12 +265,13 @@ export default function LineChart({
         {points.map((p, idx) => {
           if (!p.showLabel) return null;
           const x = padLeft + (idx * chartWidth) / (points.length - 1 || 1);
+          const anchor = idx === 0 ? 'start' : idx === points.length - 1 ? 'end' : 'middle';
           return (
             <text
               key={`xlabel-${idx}`}
               x={x}
-              y={svgHeight - 10}
-              textAnchor="middle"
+              y={svgHeight - 8}
+              textAnchor={anchor}
               className="chart-axis-label x-axis-label"
             >
               {p.label}
@@ -298,12 +292,12 @@ export default function LineChart({
         >
           <div className="tooltip-header">{activePoint.fullDate}</div>
           <div className="tooltip-row">
-            <span className="tooltip-dot" style={{ backgroundColor: '#002FFF' }} />
+            <span className="tooltip-dot legend-dot--webhooks" />
             <span className="tooltip-label">Webhooks</span>
             <span className="tooltip-value font-mono">{formatCount(activePoint.webhooks)}</span>
           </div>
           <div className="tooltip-row">
-            <span className="tooltip-dot" style={{ backgroundColor: '#111111' }} />
+            <span className="tooltip-dot legend-dot--replays" />
             <span className="tooltip-label">Replays</span>
             <span className="tooltip-value font-mono">
               {hasReplayTimestamps ? formatCount(activePoint.replays) : '—'}

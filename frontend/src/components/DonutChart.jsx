@@ -34,14 +34,14 @@ export default function DonutChart({
       label: 'Total Webhooks',
       shortLabel: 'Webhooks',
       value: totalWebhooks,
-      color: '#002FFF',
+      color: 'var(--chart-webhook, #4B0082)',
     },
     {
       id: 'replays',
       label: 'Total Replays',
       shortLabel: 'Replays',
       value: totalReplays,
-      color: '#111111',
+      color: 'var(--chart-replay, #111111)',
     },
     {
       id: 'successful',
@@ -115,7 +115,7 @@ export default function DonutChart({
 
   const centerTitle = activeMetric ? activeMetric.label.toUpperCase() : 'TOTAL WEBHOOKS';
   const centerValue = activeMetric ? formatCount(activeMetric.value) : formatCount(totalWebhooks);
-  const centerColor = activeMetric ? activeMetric.color : '#002FFF';
+  const centerColor = activeMetric ? activeMetric.color : 'var(--chart-webhook, #4B0082)';
 
   return (
     <div className="donut-chart-container">
@@ -132,7 +132,7 @@ export default function DonutChart({
             cy={center}
             r={radius}
             fill="none"
-            stroke="#F0F0F2"
+            className="donut-bg-ring"
             strokeWidth={strokeWidth - 4}
           />
 
@@ -174,7 +174,7 @@ export default function DonutChart({
               cy={center}
               r={radius}
               fill="none"
-              stroke="#E6E6E6"
+              className="donut-empty-ring"
               strokeWidth={strokeWidth}
               strokeDasharray="4 4"
             />

@@ -1,13 +1,4 @@
-import pg from "pg";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
-
-const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
-});
-
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
+import { prisma, pool } from "../utils/prisma.js";
 
 function calculatePercentageChange(current, previous, hasComparison) {
     if (!hasComparison || previous == null) return null;
@@ -49,7 +40,6 @@ export const getMetrics = async (req, res) => {
                 hasComparison = true;
             }
         } else {
-
             if (r === 'today') {
                 currentStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
                 currentEnd = now;
@@ -135,6 +125,37 @@ export const getMetrics = async (req, res) => {
             prevReplayWhere ? prisma.replay.count({ where: { ...prevReplayWhere, success: false } }) : Promise.resolve(0),
         ]);
 
+        // Compute average delivery latency from the duration column (stored as "123.45ms" strings)
+        const buildAvgLatencyQuery = (start, end) => {
+            if (start) {
+                return pool.query(
+                    `SELECT ROUND(AVG(NULLIF(REGEXP_REPLACE(duration, '[^0-9.]', '', 'g'), '')::numeric), 1) as avg_ms
+                     FROM replay
+                     WHERE created_at >= $1 AND created_at <= $2
+                       AND duration IS NOT NULL AND duration != ''`,
+                    [start, end]
+                ).then(r => {
+                    const val = r.rows[0]?.avg_ms;
+                    return val != null ? Number(val) : null;
+                }).catch(() => null);
+            }
+            return pool.query(
+                `SELECT ROUND(AVG(NULLIF(REGEXP_REPLACE(duration, '[^0-9.]', '', 'g'), '')::numeric), 1) as avg_ms
+                 FROM replay
+                 WHERE duration IS NOT NULL AND duration != ''`
+            ).then(r => {
+                const val = r.rows[0]?.avg_ms;
+                return val != null ? Number(val) : null;
+            }).catch(() => null);
+        };
+
+        const [avgLatencyCurrent, avgLatencyPrevious] = await Promise.all([
+            buildAvgLatencyQuery(currentStart, currentEnd),
+            hasComparison && previousStart
+                ? buildAvgLatencyQuery(previousStart, previousEnd)
+                : Promise.resolve(null),
+        ]);
+
         const truncUnit = (r === 'last 24 hours' || r === '24h' || r === '1 day' || r === '1d') ? 'hour' : 'day';
         const [webhookBuckets, replayBuckets] = await Promise.all([
             pool.query(
@@ -181,6 +202,11 @@ export const getMetrics = async (req, res) => {
                     current: failedReplaysCurrent,
                     previous: failedReplaysPrevious,
                     change: calculatePercentageChange(failedReplaysCurrent, failedReplaysPrevious, hasComparison),
+                },
+                avgDeliveryLatency: {
+                    current: avgLatencyCurrent,
+                    previous: avgLatencyPrevious,
+                    change: calculatePercentageChange(avgLatencyCurrent, avgLatencyPrevious, hasComparison),
                 },
             },
         });

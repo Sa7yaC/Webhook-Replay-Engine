@@ -83,15 +83,15 @@ export default function ReplayModal({
           {/* Original Webhook Specs */}
           <div className="modal-details-box">
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#64748b' }}>Webhook ID:</span>
+              <span style={{ color: 'var(--text-muted)' }}>Webhook ID:</span>
               <span className="mono-link">{webhook.webhook_id}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#64748b' }}>HTTP Method:</span>
-              <span style={{ fontWeight: 600, color: '#334155' }}>{webhook.method || 'POST'}</span>
+              <span style={{ color: 'var(--text-muted)' }}>HTTP Method:</span>
+              <span style={{ fontWeight: 600, color: 'var(--text-black)' }}>{webhook.method || 'POST'}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#64748b' }}>Received At:</span>
+              <span style={{ color: 'var(--text-muted)' }}>Received At:</span>
               <span>{webhook.received_at_formatted || webhook.received_at || '—'}</span>
             </div>
           </div>
@@ -102,10 +102,11 @@ export default function ReplayModal({
               <label className="form-label">Headers</label>
               <pre
                 style={{
-                  background: '#f8fafc',
+                  background: 'var(--bg-card-secondary)',
+                  color: 'var(--text-main)',
                   padding: '10px',
                   borderRadius: '6px',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--border-card)',
                   fontSize: '11.5px',
                   fontFamily: 'var(--font-mono)',
                   maxHeight: '110px',
@@ -123,10 +124,11 @@ export default function ReplayModal({
               <label className="form-label">Body</label>
               <pre
                 style={{
-                  background: '#f8fafc',
+                  background: 'var(--bg-card-secondary)',
+                  color: 'var(--text-main)',
                   padding: '10px',
                   borderRadius: '6px',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--border-card)',
                   fontSize: '11.5px',
                   fontFamily: 'var(--font-mono)',
                   maxHeight: '120px',

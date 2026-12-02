@@ -1,0 +1,13 @@
+{
+  "name": "hookpal-express-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@hookpal/sdk": "file:../..",
+    "express": "^5.2.1"
+  }
+}

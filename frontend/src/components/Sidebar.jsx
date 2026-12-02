@@ -1,29 +1,46 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Home01Icon,
   SourceCodeIcon,
   ReloadIcon,
+  Settings01Icon,
   File01Icon,
   GithubIcon,
-  ChevronDownIcon
 } from '@hugeicons/core-free-icons';
 import hookpalLogo from '../assets/hookpal-logo.png';
+import { useAuth } from '../context/AuthContext';
 
 export default function Sidebar({ activeNav = 'Dashboard', setActiveNav }) {
+  const { user } = useAuth();
+
   const navItems = [
     { name: 'Dashboard', icon: Home01Icon },
     { name: 'Webhooks', icon: SourceCodeIcon },
     { name: 'Replays', icon: ReloadIcon },
-    // { name: 'Settings', icon: Settings },
+    { name: 'API Key', icon: Settings01Icon },
   ];
+
+  const getInitials = (name) => {
+    if (!name) return 'U';
+    const parts = name.trim().split(' ');
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return parts[0].slice(0, 2).toUpperCase();
+  };
+
+  const displayName = user?.name || 'Guest User';
+  const displayEmail = user?.email || 'Sign in to sync';
 
   return (
     <aside className="sidebar">
       <div className="sidebar-top">
-        {/* Brand Header with Logo */}
+        {/* Brand Header with Transparent Logo */}
         <div className="brand-header">
-          <img src={hookpalLogo} alt="HookPal" className="brand-logo" />
+          <img src={hookpalLogo} alt="" className="brand-logo-icon" />
+          <span className="brand-logo-text">HookPal</span>
         </div>
 
         {/* Navigation Items */}
@@ -50,15 +67,13 @@ export default function Sidebar({ activeNav = 'Dashboard', setActiveNav }) {
         <div className="help-card">
           <div className="help-title">Need help?</div>
           <div className="help-links">
-            <a
-              href="https://github.com"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/docs"
               className="help-link"
             >
               <HugeiconsIcon icon={File01Icon} size={15} strokeWidth={2} />
               <span>Documentation</span>
-            </a>
+            </Link>
             <a
               href="https://github.com/Sa7yaC/Webhook-Replay-Engine"
               target="_blank"
@@ -74,13 +89,12 @@ export default function Sidebar({ activeNav = 'Dashboard', setActiveNav }) {
         {/* User Profile */}
         <div className="user-profile">
           <div className="user-info-wrapper">
-            <div className="user-avatar">JD</div>
+            <div className="user-avatar">{getInitials(displayName)}</div>
             <div className="user-details">
-              <span className="user-name">John Doe</span>
-              <span className="user-email">john@example.com</span>
+              <span className="user-name">{displayName}</span>
+              <span className="user-email">{displayEmail}</span>
             </div>
           </div>
-          <HugeiconsIcon icon={ChevronDownIcon} size={16} strokeWidth={2} className="user-chevron" />
         </div>
       </div>
     </aside>

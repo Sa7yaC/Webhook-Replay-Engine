@@ -1,15 +1,6 @@
-import pg from "pg";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
+import { prisma } from "../utils/prisma.js";
 import axios from "axios";
 import { validateTargetUrl } from "../utils/urlSecurity.js";
-
-const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
-});
-
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
 
 const MAX_WEBHOOK_BODY_SIZE = 20 * 1024;
 
@@ -25,7 +16,7 @@ export const webhookReplay = async (req, res) => {
         } catch (error) {
             return res.status(400).json({
                 success: false,
-                message: error.message
+                message: error.message,
             });
         }
 
@@ -34,16 +25,31 @@ export const webhookReplay = async (req, res) => {
                 webhook_id: webhookID,
             },
             select: {
+                method: true,
                 headers: true,
                 body: true,
-                webhook_id: true
-            }
+                webhook_id: true,
+                projectId: true,
+                project: {
+                    select: {
+                        userId: true,
+                    },
+                },
+            },
         });
 
         if (!dataFetched) {
             return res.status(404).json({
                 success: false,
-                message: "Webhook not found"
+                message: "Webhook not found",
+            });
+        }
+
+        // Authorization check: If assigned to a project, ensure current user owns it
+        if (dataFetched.projectId && dataFetched.project?.userId !== req.user?.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Forbidden: You do not have permission to replay this webhook",
             });
         }
 
@@ -58,7 +64,7 @@ export const webhookReplay = async (req, res) => {
         if (bodySize > MAX_WEBHOOK_BODY_SIZE) {
             return res.status(413).json({
                 success: false,
-                message: "Webhook body exceeds the 20 KB limit"
+                message: "Webhook body exceeds the 20 KB limit",
             });
         }
 
@@ -67,7 +73,7 @@ export const webhookReplay = async (req, res) => {
         const allowedHeaders = [
             "content-type",
             "accept",
-            "user-agent"
+            "user-agent",
         ];
 
         for (const header of allowedHeaders) {
@@ -81,22 +87,20 @@ export const webhookReplay = async (req, res) => {
 
         const startTime = performance.now();
 
-        const response = await axios.post(
-            validatedUrl.toString(),
-            webhookBody,
-            {
-                headers: safeHeaders,
+        const replayMethod = (dataFetched.method || 'POST').toUpperCase();
+        const hasBody = !['GET', 'HEAD'].includes(replayMethod);
 
-                timeout: 10_000,
-
-                maxRedirects: 0,
-
-                validateStatus: () => true
-            }
-        );
+        const response = await axios({
+            method: replayMethod,
+            url: validatedUrl.toString(),
+            data: hasBody ? webhookBody : undefined,
+            headers: safeHeaders,
+            timeout: 10_000,
+            maxRedirects: 0,
+            validateStatus: () => true,
+        });
 
         const endTime = performance.now();
-
         const duration = (endTime - startTime).toFixed(2);
 
         await prisma.replay.create({
@@ -108,15 +112,15 @@ export const webhookReplay = async (req, res) => {
                 duration: `${duration}ms`,
                 success:
                     response.status >= 200 &&
-                    response.status < 300
-            }
+                    response.status < 300,
+            },
         });
 
         return res.status(200).json({
             success: true,
             status: response.status,
             duration: `${duration}ms`,
-            targetUrl: validatedUrl.toString()
+            targetUrl: validatedUrl.toString(),
         });
 
     } catch (error) {
@@ -125,7 +129,7 @@ export const webhookReplay = async (req, res) => {
         if (error.code === "ECONNABORTED") {
             return res.status(504).json({
                 success: false,
-                message: "Target server took too long to respond"
+                message: "Target server took too long to respond",
             });
         }
 
@@ -136,13 +140,13 @@ export const webhookReplay = async (req, res) => {
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Target URL redirects to another location, which is not allowed"
+                message: "Target URL redirects to another location, which is not allowed",
             });
         }
 
         return res.status(500).json({
             success: false,
-            message: "Failed to replay webhook"
+            message: "Failed to replay webhook",
         });
     }
 };
@@ -150,6 +154,22 @@ export const webhookReplay = async (req, res) => {
 export const fetchWebhookReplay = async (req, res) => {
     try {
         const webhookID = req.params.id;
+
+        // Check webhook authorization
+        const targetWebhook = await prisma.webhook.findFirst({
+            where: { webhook_id: webhookID },
+            select: {
+                projectId: true,
+                project: { select: { userId: true } },
+            },
+        });
+
+        if (targetWebhook?.projectId && targetWebhook.project?.userId !== req.user?.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Forbidden: You do not have permission to view replays for this webhook",
+            });
+        }
 
         const fetchedReplay = await prisma.replay.findMany({
             where: {
@@ -163,18 +183,18 @@ export const fetchWebhookReplay = async (req, res) => {
                 duration: true,
                 success: true,
                 response_body: true,
-                created_at: true
+                created_at: true,
             },
             orderBy: {
-                created_at: 'desc'
-            }
+                created_at: 'desc',
+            },
         });
         return res.status(200).json(fetchedReplay);
     } catch (error) {
         console.error("Error fetching replays:", error);
         return res.status(500).json({
             success: false,
-            message: "Failed to fetch replay history"
+            message: "Failed to fetch replay history",
         });
     }
 };
@@ -223,14 +243,14 @@ export const fetchAllReplays = async (req, res) => {
         if (start) {
             where.created_at = {
                 ...(where.created_at || {}),
-                gte: start
+                gte: start,
             };
         }
 
         if (end) {
             where.created_at = {
                 ...(where.created_at || {}),
-                lte: end
+                lte: end,
             };
         }
 
@@ -245,18 +265,18 @@ export const fetchAllReplays = async (req, res) => {
                 duration: true,
                 success: true,
                 response_body: true,
-                created_at: true
+                created_at: true,
             },
             orderBy: {
-                created_at: 'desc'
-            }
+                created_at: 'desc',
+            },
         });
         return res.status(200).json(replays);
     } catch (error) {
         console.error("Error fetching all replays:", error);
         return res.status(500).json({
             success: false,
-            message: "Failed to fetch all replays"
+            message: "Failed to fetch all replays",
         });
     }
 };

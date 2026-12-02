@@ -2,10 +2,10 @@
 
 :root {
   /* Color Palette - 60 / 30 / 10 Rule */
-  /* 60%: Near-black application background */
-  --bg-app: #171717;
-  --bg-app-alt: #1D1D1D;
-  --bg-app-card-dark: #202020;
+  /* 60%: Pure black application background */
+  --bg-app: #000000;
+  --bg-app-alt: #0A0A0D;
+  --bg-app-card-dark: #111116;
 
   /* 30%: White content surfaces */
   --bg-card: #FFFFFF;
@@ -13,21 +13,21 @@
   --bg-card-muted: #FAFAFA;
 
   /* Sidebar */
-  --bg-sidebar: #121212;
+  --bg-sidebar: #050507;
   --bg-sidebar-hover: rgba(255, 255, 255, 0.07);
-  --bg-sidebar-card: #1C1C1C;
+  --bg-sidebar-card: #101014;
 
   /* Code surfaces */
-  --bg-code: #111111;
-  --bg-code-dark: #0A0A0A;
+  --bg-code: #09090D;
+  --bg-code-dark: #000000;
 
-  /* 10%: Electric Blue Accent */
-  --primary: #002FFF;
-  --primary-hover: #1747FF;
-  --primary-light: rgba(0, 47, 255, 0.08);
-  --primary-subtle: rgba(0, 47, 255, 0.04);
-  --primary-text: #002FFF;
-  --primary-glow: rgba(0, 47, 255, 0.25);
+  /* 10%: Primary Indigo Accent (#4B0082) */
+  --primary: #4B0082;
+  --primary-hover: #6200AA;
+  --primary-light: rgba(75, 0, 130, 0.08);
+  --primary-subtle: rgba(75, 0, 130, 0.04);
+  --primary-text: #4B0082;
+  --primary-glow: rgba(75, 0, 130, 0.35);
 
   /* Semantic Colors (Restrained) */
   /* Success Green (#4ae54a) */
@@ -99,7 +99,9 @@ html, body {
 
 #root {
   min-height: 100vh;
+  width: 100%;
   display: flex;
+  flex-direction: column;
 }
 
 /* Custom Sleek Scrollbar */
@@ -241,7 +243,7 @@ input:focus, select:focus, button:focus-visible {
 
 /* Smooth Code Syntax Highlighting (Dark Theme) */
 .json-key {
-  color: #4D7CFF;
+  color: #C084FC;
   font-weight: 600;
 }
 

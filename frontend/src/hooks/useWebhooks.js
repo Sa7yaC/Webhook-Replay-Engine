@@ -147,6 +147,9 @@ export default function useWebhooks(dateRange = '7 Days') {
         failedChange: null,
         failedSubtext: 'Failed replays',
 
+        avgDeliveryLatency: metricsData.avgDeliveryLatency?.current ?? null,
+        avgDeliveryLatencyChange: metricsData.avgDeliveryLatency?.change ?? null,
+
         timeRange: metricsData.timeRange || dateRange,
         timeline: metricsData.timeline || null,
       };
@@ -170,6 +173,9 @@ export default function useWebhooks(dateRange = '7 Days') {
       failed: 0,
       failedChange: null,
       failedSubtext: 'Failed replays',
+
+      avgDeliveryLatency: null,
+      avgDeliveryLatencyChange: null,
 
       timeRange: dateRange,
     };

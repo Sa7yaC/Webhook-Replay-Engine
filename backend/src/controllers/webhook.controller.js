@@ -1,14 +1,4 @@
-import pg from "pg";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
-
-const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
-});
-
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
-
+import { prisma } from "../utils/prisma.js";
 
 function formatBytes(bytes) {
     if (bytes == null || isNaN(bytes) || bytes <= 0) return '—';
@@ -21,7 +11,23 @@ export const getWebhook = async (req, res) => {
         const limit = req.query.limit ? Number(req.query.limit) : 200;
         const { range, startDate, endDate, from, to } = req.query;
 
-        const where = {};
+        // Scoping: user projects ownership
+        let userProjectIds = [];
+        if (req.user?.id) {
+            const projects = await prisma.project.findMany({
+                where: { userId: req.user.id },
+                select: { id: true },
+            });
+            userProjectIds = projects.map((p) => p.id);
+        }
+
+        const where = {
+            OR: [
+                { projectId: { in: userProjectIds } },
+                { projectId: null }, // Allows legacy/unassigned webhooks to remain accessible
+            ],
+        };
+
         let start = null;
         let end = null;
 
@@ -60,14 +66,14 @@ export const getWebhook = async (req, res) => {
         if (start) {
             where.received_at = {
                 ...(where.received_at || {}),
-                gte: start
+                gte: start,
             };
         }
 
         if (end) {
             where.received_at = {
                 ...(where.received_at || {}),
-                lte: end
+                lte: end,
             };
         }
 
@@ -76,31 +82,34 @@ export const getWebhook = async (req, res) => {
                 where,
                 take: limit > 0 ? limit : undefined,
                 orderBy: {
-                    received_at: 'desc'
+                    received_at: 'desc',
                 },
                 select: {
                     id: true,
                     webhook_id: true,
                     method: true,
+                    url: true,
+                    event: true,
                     headers: true,
                     body: true,
-                    received_at: true
-                }
+                    received_at: true,
+                    projectId: true,
+                },
             }),
             prisma.webhook.count({ where }),
             prisma.replay.findMany({
                 take: 500,
                 orderBy: {
-                    created_at: 'desc'
+                    created_at: 'desc',
                 },
                 select: {
                     id: true,
                     webhook_id: true,
                     status_code: true,
                     success: true,
-                    created_at: true
-                }
-            }).catch(() => [])
+                    created_at: true,
+                },
+            }).catch(() => []),
         ]);
 
         // Map latest replay by webhook_id
@@ -133,17 +142,19 @@ export const getWebhook = async (req, res) => {
                 id: wh.id,
                 webhook_id: wh.webhook_id,
                 method: wh.method || 'POST',
+                url: wh.url || null,
+                event: wh.event || null,
                 status,
                 status_code: statusCode,
                 size: sizeBytes > 0 ? formatBytes(sizeBytes) : '120 B',
-                received_at: wh.received_at
+                received_at: wh.received_at,
             };
         });
 
         return res.status(200).json({
             success: true,
             data: enrichedWebhooks,
-            count
+            count,
         });
 
     } catch (error) {
@@ -151,11 +162,10 @@ export const getWebhook = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: "Failed to fetch webhooks"
+            message: "Failed to fetch webhooks",
         });
     }
 };
-
 
 export const getCertainWebhook = async (req, res) => {
     try {
@@ -164,7 +174,7 @@ export const getCertainWebhook = async (req, res) => {
         if (Number.isNaN(webhookID)) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid webhook ID"
+                message: "Invalid webhook ID",
             });
         }
 
@@ -176,22 +186,40 @@ export const getCertainWebhook = async (req, res) => {
                 id: true,
                 webhook_id: true,
                 method: true,
+                url: true,
+                event: true,
                 headers: true,
                 body: true,
-                received_at: true
-            }
+                received_at: true,
+                projectId: true,
+                project: {
+                    select: {
+                        userId: true,
+                    },
+                },
+            },
         });
 
         if (!selectedWebhook) {
             return res.status(404).json({
                 success: false,
-                message: "Webhook not found"
+                message: "Webhook not found",
             });
         }
 
+        // Authorization check: Verify user owns the project if assigned
+        if (selectedWebhook.projectId && selectedWebhook.project?.userId !== req.user?.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Forbidden: You do not have permission to access this webhook",
+            });
+        }
+
+        const { project, ...safeWebhook } = selectedWebhook;
+
         return res.status(200).json({
             success: true,
-            data: selectedWebhook
+            data: safeWebhook,
         });
 
     } catch (error) {
@@ -199,27 +227,40 @@ export const getCertainWebhook = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: "Failed to fetch webhook"
+            message: "Failed to fetch webhook",
         });
     }
 };
 
-
+/**
+ * Public Webhook Ingestion
+ * Does NOT require authentication session cookie.
+ */
 export const storeWebhook = async (req, res) => {
     try {
+        let assignedProjectId = null;
+
+        // Check if explicitly provided via query/header or authenticated simulator
+        if (req.query?.projectId) {
+            assignedProjectId = Number(req.query.projectId);
+        } else if (req.headers?.['x-project-id']) {
+            assignedProjectId = Number(req.headers['x-project-id']);
+        }
+
         const webhookStorage = await prisma.webhook.create({
             data: {
                 webhook_id: req.params.id,
                 method: req.method,
                 headers: req.headers,
                 body: req.body,
+                projectId: isNaN(assignedProjectId) ? null : assignedProjectId,
             },
         });
 
         return res.status(200).json({
             success: true,
             message: "Webhook stored successfully",
-            webhook_id: webhookStorage.webhook_id
+            webhook_id: webhookStorage.webhook_id,
         });
 
     } catch (error) {
@@ -227,7 +268,7 @@ export const storeWebhook = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: "Failed to store webhook"
+            message: "Failed to store webhook",
         });
     }
 };

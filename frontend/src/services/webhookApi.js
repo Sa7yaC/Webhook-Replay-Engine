@@ -29,6 +29,7 @@ async function apiFetch(path, options = {}, timeoutMs = 15000) {
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
+      credentials: 'include',
       signal: controller.signal,
     });
     clearTimeout(timeoutId);
@@ -373,4 +374,42 @@ export async function getDashboardMetrics(options) {
 
   return result.data;
 }
+
+/**
+ * Fetch projects for the logged in user.
+ */
+export async function getProjects() {
+  const result = await apiFetch('/projects');
+  return result?.data || [];
+}
+
+/**
+ * Fetch API keys for a given project.
+ */
+export async function getProjectApiKeys(projectId) {
+  const result = await apiFetch(`/projects/${projectId}/keys`);
+  return result?.data || [];
+}
+
+/**
+ * Generate a new API key for a project.
+ */
+export async function createProjectApiKey(projectId, name = 'SDK Key') {
+  const result = await apiFetch(`/projects/${projectId}/keys`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  return result?.data;
+}
+
+/**
+ * Revoke an existing API key.
+ */
+export async function revokeProjectApiKey(projectId, keyId) {
+  return await apiFetch(`/projects/${projectId}/keys/${keyId}/revoke`, {
+    method: 'POST',
+  });
+}
+
 

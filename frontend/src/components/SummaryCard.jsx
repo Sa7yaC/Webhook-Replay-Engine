@@ -63,6 +63,14 @@ export default function SummaryCard({ stats, type = 'webhooks' }) {
           value: stats?.failed ?? '—',
           percentageChange: stats?.failedChange ?? null,
           subtext: stats?.failedSubtext || (stats?.failed !== '—' && stats?.failed != null ? 'Failed replays' : 'Delivery status not stored'),
+        },
+        {
+          id: 'avg-latency',
+          title: 'Avg Delivery Latency',
+          value: stats?.avgDeliveryLatency != null ? `${stats.avgDeliveryLatency}ms` : '—',
+          percentageChange: stats?.avgDeliveryLatencyChange ?? null,
+          subtext: stats?.avgDeliveryLatency != null ? 'Across all replays' : 'No replay data yet',
+          invertChangeColor: true,
         }
       ];
 
