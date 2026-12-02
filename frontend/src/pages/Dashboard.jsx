@@ -18,6 +18,7 @@ import '../App.css';
 
 export default function Dashboard() {
   const [activeNav, setActiveNav] = useState('Dashboard');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [dateRange, setDateRange] = useState('7 Days');
   const [replayModalOpen, setReplayModalOpen] = useState(false);
   const [replayTargetWebhook, setReplayTargetWebhook] = useState(null);
@@ -168,10 +169,12 @@ export default function Dashboard() {
 
   return (
     <div className={`app-container ${darkMode ? 'theme-dark' : 'theme-light'}`}>
-      {/* Fixed Left Sidebar */}
+      {/* Fixed Left Sidebar / Mobile Slide-In Drawer */}
       <Sidebar
         activeNav={activeNav}
         setActiveNav={setActiveNav}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
       {/* Main Dashboard Content */}
@@ -186,6 +189,7 @@ export default function Dashboard() {
           onNewWebhookClick={() => setNewWebhookModalOpen(true)}
           darkMode={darkMode}
           onToggleTheme={toggleTheme}
+          onOpenMobileMenu={() => setMobileSidebarOpen(true)}
         />
 
         {/* 1. DASHBOARD VIEW */}

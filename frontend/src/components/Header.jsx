@@ -17,6 +17,7 @@ export default function Header({
   showDateFilter = true,
   darkMode = true,
   onToggleTheme,
+  onOpenMobileMenu,
 }) {
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef(null);
@@ -40,9 +41,25 @@ export default function Header({
 
   return (
     <header className="main-header">
-      <div>
-        <h1 className="header-title">{title}</h1>
-        <p className="header-subtitle">{subtitle}</p>
+      <div className="header-title-group">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={onOpenMobileMenu}
+            aria-label="Open navigation menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+        )}
+        <div>
+          <h1 className="header-title">{title}</h1>
+          <p className="header-subtitle">{subtitle}</p>
+        </div>
       </div>
 
       <div className="header-actions">

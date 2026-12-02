@@ -12,7 +12,12 @@ import {
 import hookpalLogo from '../assets/hookpal-logo.png';
 import { useAuth } from '../context/AuthContext';
 
-export default function Sidebar({ activeNav = 'Dashboard', setActiveNav }) {
+export default function Sidebar({
+  activeNav = 'Dashboard',
+  setActiveNav,
+  mobileOpen = false,
+  onCloseMobile,
+}) {
   const { user } = useAuth();
 
   const navItems = [
@@ -35,31 +40,54 @@ export default function Sidebar({ activeNav = 'Dashboard', setActiveNav }) {
   const displayEmail = user?.email || 'Sign in to sync';
 
   return (
-    <aside className="sidebar">
-      <div className="sidebar-top">
-        {/* Brand Header with Transparent Logo */}
-        <div className="brand-header">
-          <img src={hookpalLogo} alt="" className="brand-logo-icon" />
-          <span className="brand-logo-text">HookPal</span>
-        </div>
-
-        {/* Navigation Items */}
-        <nav className="sidebar-nav">
-          {navItems.map((item) => {
-            const isActive = activeNav === item.name;
-            return (
+    <>
+      {mobileOpen && (
+        <div
+          className="mobile-sidebar-backdrop"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+        <div className="sidebar-top">
+          {/* Brand Header with Transparent Logo */}
+          <div className="brand-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <img src={hookpalLogo} alt="" className="brand-logo-icon" />
+              <span className="brand-logo-text">HookPal</span>
+            </div>
+            {onCloseMobile && (
               <button
-                key={item.name}
-                className={`nav-item ${isActive ? 'active' : ''}`}
-                onClick={() => setActiveNav && setActiveNav(item.name)}
+                type="button"
+                className="mobile-sidebar-close"
+                onClick={onCloseMobile}
+                aria-label="Close navigation menu"
               >
-                <HugeiconsIcon icon={item.icon} size={18} strokeWidth={2} />
-                <span>{item.name}</span>
+                ✕
               </button>
-            );
-          })}
-        </nav>
-      </div>
+            )}
+          </div>
+
+          {/* Navigation Items */}
+          <nav className="sidebar-nav">
+            {navItems.map((item) => {
+              const isActive = activeNav === item.name;
+              return (
+                <button
+                  key={item.name}
+                  className={`nav-item ${isActive ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveNav && setActiveNav(item.name);
+                    onCloseMobile?.();
+                  }}
+                >
+                  <HugeiconsIcon icon={item.icon} size={18} strokeWidth={2} />
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
       {/* Sidebar Footer */}
       <div className="sidebar-bottom">
@@ -97,6 +125,7 @@ export default function Sidebar({ activeNav = 'Dashboard', setActiveNav }) {
           </div>
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

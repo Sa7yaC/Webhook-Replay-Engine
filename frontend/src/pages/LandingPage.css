@@ -2454,27 +2454,100 @@
 
 @media (max-width: 768px) {
   .landing-analytics-backdrop {
-    padding: 16px;
+    padding: 14px;
   }
 
   .landing-dash-stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+
   .landing-header-container {
     padding: 0 12px;
     top: 12px;
+    flex-direction: column;
+    align-items: center;
   }
 
   .landing-header-pill {
-    padding: 10px 16px;
+    padding: 7px 10px 7px 14px;
   }
 
-  .landing-nav-links {
+  .landing-nav-logo img {
+    height: 24px;
+  }
+
+  .landing-nav-links,
+  .btn-nav-github {
     display: none;
   }
 
+  .btn-nav-getstarted {
+    min-height: 36px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+  }
+
+  .hero-section {
+    padding: 72px 18px 44px;
+  }
+
+  .hero-title {
+    font-size: clamp(28px, 7.6vw, 36px);
+    line-height: 1.1;
+    margin-bottom: 20px;
+  }
+
+  .hero-subtitle {
+    font-size: 13.5px;
+    line-height: 1.6;
+    max-width: 34ch;
+    padding: 0 22px;
+    margin-bottom: 36px;
+  }
+
+  .hero-actions {
+    width: 100%;
+    max-width: 280px;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 48px;
+  }
+
+  .btn-hero-primary,
+  .btn-hero-secondary {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14px;
+    justify-content: center;
+  }
+
+  .section-wrapper,
+  .bento-showcase-wrapper {
+    padding: 56px 16px;
+  }
+
+  .sdk-terminal-body {
+    padding: 18px 14px;
+    font-size: 12px;
+  }
+
+  .sdk-install-pill {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .landing-dash-seg-btn,
+  .sandbox-refresh-btn,
+  .sandbox-select,
+  .sandbox-replay-cta,
+  .btn-mockup-replay,
+  .faq-question-btn {
+    min-height: 44px;
+  }
+
   .bento-ambient-backdrop {
-    padding: 18px;
+    padding: 16px;
   }
 
   .bento-grid-realine {
@@ -2504,7 +2577,9 @@
   }
 
   .footer-links-grid {
-    gap: 40px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
   }
 
   .footer-wordmark {
@@ -2544,7 +2619,8 @@
 
 @media (max-width: 480px) {
   .landing-dash-stats-grid,
-  .sandbox-metrics-grid {
+  .sandbox-metrics-grid,
+  .footer-links-grid {
     grid-template-columns: 1fr;
   }
 }
